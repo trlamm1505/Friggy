@@ -15,7 +15,7 @@ export const PackageCard = ({
   const name = plan.displayName || plan.name || 'Gói Dịch Vụ';
   const description = plan.description || '';
   const features = plan.features || [];
-  
+
   // Format Price
   const rawPrice = plan.price !== undefined ? plan.price : (plan.priceVnd !== undefined ? plan.priceVnd : 0);
   const formattedPrice =
@@ -36,17 +36,16 @@ export const PackageCard = ({
       viewport={{ once: true }}
       transition={{ duration: 0.4, delay: index * 0.1 }}
       whileHover={{ y: isPopular ? -8 : -4 }}
-      className={`rounded-[32px] p-7 flex flex-col justify-between relative overflow-hidden transition-all duration-300 ${
-        isPopular
+      className={`rounded-[32px] p-7 flex flex-col justify-between relative overflow-hidden transition-all duration-300 ${isPopular
           ? 'bg-white border-2 border-emerald-500 shadow-xl shadow-emerald-500/15 ring-4 ring-emerald-500/10'
           : 'bg-white border border-emerald-100 shadow-md hover:shadow-xl hover:border-emerald-200'
-      }`}
+        }`}
     >
       {/* Top Banner Badge if popular */}
       {isPopular && (
         <div className="absolute top-0 left-1/2 -translate-x-1/2 bg-gradient-to-r from-emerald-500 via-green-500 to-teal-600 text-white text-[10px] sm:text-[11px] font-black px-4 py-1 rounded-b-xl shadow-sm flex items-center gap-1.5 uppercase tracking-wider whitespace-nowrap z-10">
           <Star className="w-3 h-3 fill-current" />
-          <span>{plan.topLabel || 'Được yêu thích nhất cho gia đình'}</span>
+          <span>{plan.topLabel || 'Được yêu thích nhất'}</span>
         </div>
       )}
 
@@ -60,11 +59,10 @@ export const PackageCard = ({
 
           {badgeText && (
             <span
-              className={`text-[11px] font-black px-3 py-1 rounded-full uppercase tracking-wider whitespace-nowrap ${
-                isPopular
+              className={`text-[11px] font-black px-3 py-1 rounded-full uppercase tracking-wider whitespace-nowrap ${isPopular
                   ? 'bg-emerald-500 text-white shadow-xs'
                   : 'bg-emerald-100 text-emerald-800'
-              }`}
+                }`}
             >
               {badgeText}
             </span>
@@ -103,11 +101,10 @@ export const PackageCard = ({
           {features.map((feat, idx) => (
             <div key={idx} className="flex items-start gap-3 text-xs sm:text-sm text-emerald-950 font-semibold">
               <div
-                className={`w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 ${
-                  isPopular
+                className={`w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 ${isPopular
                     ? 'bg-emerald-500 text-white shadow-xs'
                     : 'bg-emerald-100 text-emerald-600'
-                }`}
+                  }`}
               >
                 <Check className="w-3.5 h-3.5 stroke-[3]" />
               </div>
@@ -131,11 +128,10 @@ export const PackageCard = ({
       ) : (
         <button
           onClick={() => onSelect && onSelect(plan)}
-          className={`w-full py-3.5 px-6 rounded-full font-extrabold text-xs sm:text-sm transition-all duration-200 cursor-pointer shadow-md ${
-            isPopular
+          className={`w-full py-3.5 px-6 rounded-full font-extrabold text-xs sm:text-sm transition-all duration-200 cursor-pointer shadow-md ${isPopular
               ? 'bg-gradient-to-r from-emerald-500 via-green-600 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white shadow-emerald-500/25 hover:shadow-emerald-500/40 hover:scale-[1.02]'
               : 'bg-white border-2 border-emerald-600 text-emerald-700 hover:bg-emerald-50 hover:border-emerald-700'
-          }`}
+            }`}
         >
           {ctaText}
         </button>

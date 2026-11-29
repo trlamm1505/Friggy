@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'package:flutter/services.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -169,9 +168,6 @@ class NotificationService {
       final token = await _fcm.getToken();
       if (token == null || token.isEmpty) return;
       debugPrint('[NotificationService] FCM Token (full): $token');
-      // Auto copy to clipboard de test voi Firebase Console
-      await Clipboard.setData(ClipboardData(text: token));
-      debugPrint('[NotificationService] FCM Token da copy vao clipboard!');
       await _registerTokenToBackend(token);
     } catch (e) {
       debugPrint('[NotificationService] Loi lay FCM token: $e');

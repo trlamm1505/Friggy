@@ -32,10 +32,70 @@ class _UserPreferencesScreenState extends State<UserPreferencesScreen> {
   String _dietaryStyle = 'omnivore';
   String _skillLevel = 'beginner';
   String _aiPersonalityMode = 'friendly';
-  String _primaryGoal = 'save_money';
+  // Cho phép chọn nhiều mục tiêu — lưu dạng chuỗi 'reduce_waste,eat_well'
+  Set<String> _primaryGoals = {'save_money'};
   String _cookingFrequency = 'daily';
   String _activityLevel = 'moderate';
   bool _preferSimpleRecipes = false;
+
+  static const List<String> _orderedGoalIds = [
+    'save_money',
+    'reduce_waste',
+    'eat_healthy',
+    'convenience',
+    'eat_well',
+  ];
+
+  // "Tiết kiệm chi phí" và "Ăn ngon không ngại giá" loại trừ nhau
+  // (đồng thời giữ chuỗi gửi BE <= 50 ký tự)
+  static const Map<String, String> _exclusiveGoals = {
+    'save_money': 'eat_well',
+    'eat_well': 'save_money',
+  };
+
+  Set<String> _parseGoals(String? raw) {
+    final set = (raw ?? '')
+        .split(',')
+        .map((e) => e.trim())
+        .where(_orderedGoalIds.contains)
+        .toSet();
+    return set.isEmpty ? {'save_money'} : set;
+  }
+
+  String get _primaryGoalValue {
+    final base = _orderedGoalIds.where(_primaryGoals.contains).join(',');
+    if (_dietaryStyle != 'gain_weight') return base;
+    // BE không có dietaryStyle 'gain_weight' → gắn dấu hiệu vào primaryGoal (VarChar 50)
+    for (final marker in const ['gain_weight', 'gain']) {
+      final withMarker = base.isEmpty ? marker : '$base,$marker';
+      if (withMarker.length <= 50) return withMarker;
+    }
+    return base;
+  }
+
+  /// dietaryStyle gửi BE (chỉ nhận omnivore|vegetarian|vegan|keto|halal)
+  String get _apiDietaryStyle =>
+      _dietaryStyle == 'gain_weight' ? 'omnivore' : _dietaryStyle;
+
+  /// dietaryStyle hiển thị trên UI: nhận diện "Tăng cân" từ dấu hiệu trong primaryGoal
+  String _resolveDietaryStyle(String? dietaryStyle, String? primaryGoal) {
+    final style = dietaryStyle ?? 'omnivore';
+    final tokens = (primaryGoal ?? '').split(',').map((e) => e.trim());
+    final hasGain = tokens.any((t) => t == 'gain_weight' || t == 'gain');
+    return (style == 'omnivore' && hasGain) ? 'gain_weight' : style;
+  }
+
+  void _toggleGoal(String id) {
+    setState(() {
+      if (_primaryGoals.contains(id)) {
+        if (_primaryGoals.length > 1) _primaryGoals.remove(id);
+      } else {
+        final conflict = _exclusiveGoals[id];
+        if (conflict != null) _primaryGoals.remove(conflict);
+        _primaryGoals.add(id);
+      }
+    });
+  }
 
   @override
   void initState() {
@@ -57,10 +117,13 @@ class _UserPreferencesScreenState extends State<UserPreferencesScreen> {
         _householdSizeController.text = cachedFirst.householdSize.toString();
         _heightController.text = cachedFirst.height?.toString() ?? '';
         _weightController.text = cachedFirst.weight?.toString() ?? '';
-        _dietaryStyle = cachedFirst.dietaryStyle;
+        _dietaryStyle = _resolveDietaryStyle(
+          cachedFirst.dietaryStyle,
+          cachedFirst.primaryGoal,
+        );
         _skillLevel = cachedFirst.skillLevel;
         _aiPersonalityMode = cachedFirst.aiPersonalityMode;
-        _primaryGoal = cachedFirst.primaryGoal ?? 'save_money';
+        _primaryGoals = _parseGoals(cachedFirst.primaryGoal);
         _cookingFrequency = cachedFirst.cookingFrequency ?? 'daily';
         _activityLevel = cachedFirst.activityLevel ?? 'moderate';
         _preferSimpleRecipes = cachedFirst.preferSimpleRecipes == 1;
@@ -81,10 +144,13 @@ class _UserPreferencesScreenState extends State<UserPreferencesScreen> {
           _householdSizeController.text = prefs.householdSize.toString();
           _heightController.text = prefs.height?.toString() ?? '';
           _weightController.text = prefs.weight?.toString() ?? '';
-          _dietaryStyle = prefs.dietaryStyle ?? 'omnivore';
+          _dietaryStyle = _resolveDietaryStyle(
+            prefs.dietaryStyle,
+            prefs.primaryGoal,
+          );
           _skillLevel = prefs.skillLevel;
           _aiPersonalityMode = prefs.aiPersonalityMode;
-          _primaryGoal = prefs.primaryGoal ?? 'save_money';
+          _primaryGoals = _parseGoals(prefs.primaryGoal);
           _cookingFrequency = prefs.cookingFrequency ?? 'daily';
           _activityLevel = prefs.activityLevel ?? 'moderate';
           _preferSimpleRecipes = prefs.preferSimpleRecipes;
@@ -110,10 +176,13 @@ class _UserPreferencesScreenState extends State<UserPreferencesScreen> {
           _householdSizeController.text = cached.householdSize.toString();
           _heightController.text = cached.height?.toString() ?? '';
           _weightController.text = cached.weight?.toString() ?? '';
-          _dietaryStyle = cached.dietaryStyle;
+          _dietaryStyle = _resolveDietaryStyle(
+            cached.dietaryStyle,
+            cached.primaryGoal,
+          );
           _skillLevel = cached.skillLevel;
           _aiPersonalityMode = cached.aiPersonalityMode;
-          _primaryGoal = cached.primaryGoal ?? 'save_money';
+          _primaryGoals = _parseGoals(cached.primaryGoal);
           _cookingFrequency = cached.cookingFrequency ?? 'daily';
           _activityLevel = cached.activityLevel ?? 'moderate';
           _preferSimpleRecipes = cached.preferSimpleRecipes == 1;
@@ -136,13 +205,13 @@ class _UserPreferencesScreenState extends State<UserPreferencesScreen> {
     final prefModel = LocalUserPreferenceModel(
       weeklyBudget: int.tryParse(_weeklyBudgetController.text.trim()),
       dailyCalorieTarget: int.tryParse(_calorieController.text.trim()),
-      dietaryStyle: _dietaryStyle,
+      dietaryStyle: _apiDietaryStyle,
       preferSimpleRecipes: _preferSimpleRecipes ? 1 : 0,
       maxCookTimeMinutes: int.tryParse(_maxCookTimeController.text.trim()),
       skillLevel: _skillLevel,
       householdSize: int.tryParse(_householdSizeController.text.trim()) ?? 1,
       aiPersonalityMode: _aiPersonalityMode,
-      primaryGoal: _primaryGoal,
+      primaryGoal: _primaryGoalValue,
       cookingFrequency: _cookingFrequency,
       height: int.tryParse(_heightController.text.trim()),
       weight: int.tryParse(_weightController.text.trim()),
@@ -357,7 +426,7 @@ class _UserPreferencesScreenState extends State<UserPreferencesScreen> {
                           children: [
                             // 1. Primary Goal
                             _buildSectionHeader(
-                              isEn ? 'Primary Goal' : 'Mục tiêu chính của bạn',
+                              isEn ? 'Primary Goal (multi-select)' : 'Mục tiêu chính của bạn (chọn nhiều)',
                               isDark,
                             ),
                             SizedBox(height: 8.h),
@@ -377,10 +446,12 @@ class _UserPreferencesScreenState extends State<UserPreferencesScreen> {
                                 'convenience': isEn
                                     ? 'Quick & Easy Cooking ⚡'
                                     : 'Nấu ăn nhanh chóng & tiện lợi ⚡',
+                                'eat_well': isEn
+                                    ? 'Eat Well, Price No Object 😋'
+                                    : 'Ăn ngon không ngại giá 😋',
                               },
-                              selectedValue: _primaryGoal,
-                              onSelect: (val) =>
-                                  setState(() => _primaryGoal = val),
+                              selectedValues: _primaryGoals,
+                              onSelect: _toggleGoal,
                               isDark: isDark,
                             ),
 
@@ -435,8 +506,11 @@ class _UserPreferencesScreenState extends State<UserPreferencesScreen> {
                                     ? 'Strict Vegan'
                                     : 'Ăn chay thuần',
                                 'keto': isEn
-                                    ? 'Keto Low-Carb'
-                                    : 'Keto (Ít tinh bột)',
+                                    ? 'Diet (Low-fat / Low-carb)'
+                                    : 'Ăn kiêng (Giảm chất béo/tinh bột)',
+                                'gain_weight': isEn
+                                    ? 'Weight Gain (High-protein)'
+                                    : 'Tăng cân (Giàu đạm)',
                                 'halal': isEn ? 'Halal' : 'Chế độ Halal',
                               },
                               selectedValue: _dietaryStyle,
@@ -780,7 +854,8 @@ class _UserPreferencesScreenState extends State<UserPreferencesScreen> {
     required Color cardBg,
     required Color cardBorder,
     required Map<String, String> options,
-    required String selectedValue,
+    String? selectedValue,
+    Set<String>? selectedValues, // dùng cho chế độ chọn nhiều
     required ValueChanged<String> onSelect,
     required bool isDark,
   }) {
@@ -792,7 +867,9 @@ class _UserPreferencesScreenState extends State<UserPreferencesScreen> {
       ),
       child: Column(
         children: options.entries.map((entry) {
-          final isSelected = selectedValue == entry.key;
+          final isSelected = selectedValues != null
+              ? selectedValues.contains(entry.key)
+              : selectedValue == entry.key;
           return Column(
             children: [
               ListTile(
