@@ -46,13 +46,13 @@ export const PackageManagement = (props) => {
       billingCycle: 'tháng',
       popular: isPopular,
       badgeText: codeName === 'free' ? 'MIỄN PHÍ' : codeName === 'family' ? 'GIA ĐÌNH' : isPopular ? 'KHUYÊN DÙNG' : null,
-      topLabel: isPopular ? 'Được yêu thích nhất cho gia đình' : null,
+      topLabel: isPopular ? 'Được yêu thích nhất' : null,
       color: isPopular ? 'green' : 'emerald',
       description: codeName === 'free'
         ? 'Trải nghiệm theo dõi thực phẩm cá nhân đơn giản.'
         : codeName === 'pro'
-        ? 'Tối ưu hoàn hảo cho gia đình nhỏ, mở khóa trọn bộ tính năng AI thông minh.'
-        : 'Dành cho gia đình nhiều thế hệ hoặc nhà đông người cần quản lý chung.',
+          ? 'Tối ưu hoàn hảo cho gia đình nhỏ, mở khóa trọn bộ tính năng AI thông minh.'
+          : 'Dành cho gia đình nhiều thế hệ hoặc nhà đông người cần quản lý chung.',
       features: parsedFeatures,
       status: plan.isActive ? 'Active' : 'Inactive',
       isActive: plan.isActive ?? true,

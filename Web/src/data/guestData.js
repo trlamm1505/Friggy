@@ -198,7 +198,7 @@ export const pricingPlans = [
     name: 'Friggy Pro',
     tag: 'Khuyên Dùng',
     isPopular: true,
-    popularText: 'Được yêu thích nhất cho gia đình',
+    popularText: 'Được yêu thích nhất',
     description: 'Tối ưu hoàn hảo cho gia đình nhỏ, mở khóa trọn bộ tính năng AI thông minh.',
     priceMonthly: '69.000đ',
     priceYearly: '55.000đ',

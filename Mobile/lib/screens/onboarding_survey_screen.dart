@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -21,7 +21,9 @@ class _OnboardingSurveyScreenState extends State<OnboardingSurveyScreen> {
   bool _isSubmitting = false;
 
   // Survey Data matching BE OnboardingDto
-  String _primaryGoal = 'save_money';
+  // Cho phép chọn nhiều mục tiêu — gửi lên BE dạng chuỗi phân tách dấu phẩy
+  // (BE: primaryGoal là String tối đa 50 ký tự)
+  final Set<String> _primaryGoals = {'save_money'};
   String _cookingFrequency = 'daily';
   String _dietaryStyle = 'omnivore';
   String _activityLevel = 'moderate';
@@ -164,9 +166,10 @@ class _OnboardingSurveyScreenState extends State<OnboardingSurveyScreen> {
       final weightVal = int.tryParse(_weightController.text.trim()) ?? 65;
 
       final onboardingData = <String, dynamic>{
-        'primaryGoal': _primaryGoal,
+        'primaryGoal': _encodePrimaryGoal(),
         'cookingFrequency': _cookingFrequency,
-        'dietaryStyle': _dietaryStyle,
+        // BE chỉ nhận omnivore|vegetarian|vegan|keto|halal → "Tăng cân" gửi omnivore
+        'dietaryStyle': _dietaryStyle == 'gain_weight' ? 'omnivore' : _dietaryStyle,
         'activityLevel': _activityLevel,
         'householdSize': _householdSize,
         'height': heightVal,
@@ -398,8 +401,47 @@ class _OnboardingSurveyScreenState extends State<OnboardingSurveyScreen> {
   }
 
   // --------------------------------------------------------------------------
-  // STEP 1: Primary Goal
+  // STEP 1: Primary Goal (chọn nhiều)
   // --------------------------------------------------------------------------
+  static const List<String> _orderedGoalIds = [
+    'save_money',
+    'reduce_waste',
+    'eat_healthy',
+    'convenience',
+    'eat_well',
+  ];
+
+  // "Tiết kiệm chi phí" và "Ăn ngon không ngại giá" loại trừ nhau
+  static const Map<String, String> _exclusiveGoals = {
+    'save_money': 'eat_well',
+    'eat_well': 'save_money',
+  };
+
+  /// Chuỗi primaryGoal gửi BE (VarChar 50). Nếu chọn "Tăng cân" thì gắn thêm
+  /// dấu hiệu 'gain_weight' (hoặc 'gain' nếu thiếu chỗ) để AI biết mục tiêu tăng cân.
+  String _encodePrimaryGoal() {
+    final base = _orderedGoalIds.where(_primaryGoals.contains).join(',');
+    if (_dietaryStyle != 'gain_weight') return base;
+    for (final marker in const ['gain_weight', 'gain']) {
+      final withMarker = base.isEmpty ? marker : '$base,$marker';
+      if (withMarker.length <= 50) return withMarker;
+    }
+    return base;
+  }
+
+  void _toggleGoal(String id) {
+    setState(() {
+      if (_primaryGoals.contains(id)) {
+        // Luôn giữ ít nhất 1 mục tiêu được chọn
+        if (_primaryGoals.length > 1) _primaryGoals.remove(id);
+      } else {
+        final conflict = _exclusiveGoals[id];
+        if (conflict != null) _primaryGoals.remove(conflict);
+        _primaryGoals.add(id);
+      }
+    });
+  }
+
   Widget _buildStep1Goal(bool isDark, bool isEn) {
     final goals = [
       {
@@ -426,6 +468,12 @@ class _OnboardingSurveyScreenState extends State<OnboardingSurveyScreen> {
         'desc': isEn ? 'Quick recipes based on what you already have' : 'Gợi ý món ngon dễ làm từ nguyên liệu sẵn có',
         'icon': '⚡',
       },
+      {
+        'id': 'eat_well',
+        'title': isEn ? 'Eat Well, Price No Object' : 'Ăn ngon không ngại giá',
+        'desc': isEn ? 'A wide variety of foods each week for you to choose from' : 'Đa dạng thực phẩm trong tuần cho bạn lựa chọn',
+        'icon': '😋',
+      },
     ];
 
     return SingleChildScrollView(
@@ -451,12 +499,22 @@ class _OnboardingSurveyScreenState extends State<OnboardingSurveyScreen> {
               color: isDark ? Colors.white70 : Colors.black87,
             ),
           ),
+          SizedBox(height: 4.h),
+          Text(
+            isEn ? '(You can select multiple goals)' : '(Có thể chọn nhiều mục tiêu)',
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 12.5.sp,
+              fontStyle: FontStyle.italic,
+              fontWeight: FontWeight.w600,
+              color: isDark ? const Color(0xFF81C784) : const Color(0xFF4CAF50),
+            ),
+          ),
           SizedBox(height: 20.h),
 
           ...goals.map((g) {
-            final isSelected = _primaryGoal == g['id'];
+            final isSelected = _primaryGoals.contains(g['id']);
             return GestureDetector(
-              onTap: () => setState(() => _primaryGoal = g['id'] as String),
+              onTap: () => _toggleGoal(g['id'] as String),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
                 margin: EdgeInsets.only(bottom: 12.h),
@@ -670,7 +728,8 @@ class _OnboardingSurveyScreenState extends State<OnboardingSurveyScreen> {
       {'id': 'omnivore', 'title': isEn ? 'Omnivore' : 'Ăn tạp / Thông thường', 'icon': '🥩'},
       {'id': 'vegetarian', 'title': isEn ? 'Vegetarian' : 'Ăn chay (Trứng/Sữa)', 'icon': '🥦'},
       {'id': 'vegan', 'title': isEn ? 'Vegan' : 'Ăn chay thuần thực vật', 'icon': '🌿'},
-      {'id': 'keto', 'title': isEn ? 'Keto / Low-carb' : 'Keto / Giảm Carb', 'icon': '🥑'},
+      {'id': 'keto', 'title': isEn ? 'Diet (Low-fat / Low-carb)' : 'Ăn kiêng (Giảm chất béo/tinh bột)', 'icon': '🥑'},
+      {'id': 'gain_weight', 'title': isEn ? 'Weight Gain (High-protein)' : 'Tăng cân (Giàu đạm)', 'icon': '💪'},
     ];
 
     final activities = [

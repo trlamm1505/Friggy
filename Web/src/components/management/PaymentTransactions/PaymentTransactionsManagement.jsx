@@ -19,7 +19,7 @@ export const PaymentTransactionsManagement = () => {
   const [transactions, setTransactions] = useState([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(10);
+  const limit = 10;
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
 
@@ -31,11 +31,11 @@ export const PaymentTransactionsManagement = () => {
   const [selectedTx, setSelectedTx] = useState(null);
   const [openDetailModal, setOpenDetailModal] = useState(false);
 
-  const fetchTransactions = async () => {
+  const fetchTransactions = async (targetPage = page) => {
     setLoading(true);
     try {
       const params = {
-        page,
+        page: targetPage,
         limit,
         status: statusFilter || undefined,
         userId: userIdSearch.trim() || undefined,
@@ -45,9 +45,20 @@ export const PaymentTransactionsManagement = () => {
       const resData = res?.data || res;
 
       if (resData) {
-        const txList = resData.data || [];
-        setTotal(resData.total || 0);
-        setTotalPages(resData.totalPages || 1);
+        const txList = Array.isArray(resData.data) ? resData.data : [];
+        const totalCount = Number(resData.total ?? txList.length) || 0;
+        const serverLimit = Number(resData.limit) || limit;
+        const computedTotalPages = resData.totalPages
+          ? Math.max(1, Number(resData.totalPages))
+          : Math.max(1, Math.ceil(totalCount / serverLimit));
+
+        setTotal(totalCount);
+        setTotalPages(computedTotalPages);
+
+        if (targetPage > computedTotalPages) {
+          setPage(computedTotalPages);
+          return;
+        }
 
         const uniqueUserIds = [...new Set(txList.map((t) => t.userId).filter(Boolean))];
         const userMap = {};
@@ -74,10 +85,12 @@ export const PaymentTransactionsManagement = () => {
           })
         );
 
-        const enrichedList = txList.map((tx) => ({
-          ...tx,
-          user: tx.user || userMap[tx.userId] || null,
-        }));
+        const enrichedList = txList
+          .map((tx) => ({
+            ...tx,
+            user: tx.user || userMap[tx.userId] || null,
+          }))
+          .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
 
         setTransactions(enrichedList);
       }
@@ -90,14 +103,37 @@ export const PaymentTransactionsManagement = () => {
   };
 
   useEffect(() => {
-    fetchTransactions();
-  }, [page, limit, statusFilter]);
+    fetchTransactions(page);
+  }, [page, statusFilter]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    setPage(1);
-    fetchTransactions();
+    if (page === 1) {
+      fetchTransactions(1);
+    } else {
+      setPage(1);
+    }
   };
+
+  const getPageNumbers = () => {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
+    const pages = [1];
+    const start = Math.max(2, page - 1);
+    const end = Math.min(totalPages - 1, page + 1);
+
+    if (start > 2) pages.push('ellipsis-start');
+    for (let i = start; i <= end; i += 1) {
+      pages.push(i);
+    }
+    if (end < totalPages - 1) pages.push('ellipsis-end');
+    pages.push(totalPages);
+    return pages;
+  };
+
+  const startItem = total === 0 ? 0 : (page - 1) * limit + 1;
+  const endItem = Math.min(page * limit, total);
 
   const formatCurrency = (amount) => {
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount || 0);
@@ -172,8 +208,9 @@ export const PaymentTransactionsManagement = () => {
         </div>
 
         <button
-          onClick={fetchTransactions}
-          className="px-5 py-2.5 rounded-2xl bg-teal-50 hover:bg-teal-100 text-teal-700 font-extrabold text-xs sm:text-sm border border-teal-200 transition-all cursor-pointer flex items-center gap-2 self-start md:self-auto"
+          onClick={() => fetchTransactions(page)}
+          disabled={loading}
+          className="px-5 py-2.5 rounded-2xl bg-teal-50 hover:bg-teal-100 text-teal-700 font-extrabold text-xs sm:text-sm border border-teal-200 transition-all cursor-pointer flex items-center gap-2 self-start md:self-auto disabled:opacity-60"
         >
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           <span>Làm Mới</span>
@@ -290,31 +327,57 @@ export const PaymentTransactionsManagement = () => {
         )}
 
         {/* Pagination Bar */}
-        {totalPages > 1 && (
+        {total > 0 && (
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-slate-100">
             <span className="text-xs font-semibold text-slate-500">
-              Hiển thị {transactions.length} / {total} giao dịch
+              Hiển thị <strong className="text-slate-800">{startItem} - {endItem}</strong> trong tổng số{' '}
+              <strong className="text-teal-700">{total}</strong> giao dịch (10 giao dịch / trang)
             </span>
 
-            <div className="flex items-center gap-2">
-              <button
-                disabled={page <= 1}
-                onClick={() => setPage((prev) => Math.max(prev - 1, 1))}
-                className="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 disabled:opacity-40 transition-all cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <span className="text-xs font-bold text-slate-700 px-2">
-                Trang {page} / {totalPages}
-              </span>
-              <button
-                disabled={page >= totalPages}
-                onClick={() => setPage((prev) => Math.min(prev + 1, totalPages))}
-                className="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 disabled:opacity-40 transition-all cursor-pointer"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
+            {totalPages > 1 && (
+              <div className="flex items-center gap-1.5 flex-wrap justify-center">
+                <button
+                  disabled={page <= 1 || loading}
+                  onClick={() => setPage((prev) => Math.max(prev - 1, 1))}
+                  className="px-2.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer inline-flex items-center gap-1 text-xs font-bold"
+                  title="Trang trước"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  <span className="hidden sm:inline">Trước</span>
+                </button>
+
+                {getPageNumbers().map((item) =>
+                  typeof item === 'string' ? (
+                    <span key={item} className="px-2 text-xs font-bold text-slate-400 select-none">
+                      ...
+                    </span>
+                  ) : (
+                    <button
+                      key={item}
+                      disabled={loading}
+                      onClick={() => setPage(item)}
+                      className={`min-w-9 h-9 px-3 rounded-xl text-xs font-extrabold transition-all cursor-pointer disabled:cursor-not-allowed ${
+                        item === page
+                          ? 'bg-teal-600 text-white shadow-sm border border-teal-600'
+                          : 'bg-white border border-slate-200 text-slate-700 hover:bg-teal-50 hover:border-teal-200 hover:text-teal-700'
+                      }`}
+                    >
+                      {item}
+                    </button>
+                  )
+                )}
+
+                <button
+                  disabled={page >= totalPages || loading}
+                  onClick={() => setPage((prev) => Math.min(prev + 1, totalPages))}
+                  className="px-2.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer inline-flex items-center gap-1 text-xs font-bold"
+                  title="Trang sau"
+                >
+                  <span className="hidden sm:inline">Sau</span>
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>
